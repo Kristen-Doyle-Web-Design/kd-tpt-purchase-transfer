@@ -1,0 +1,35 @@
+/* Text formatting only. No backgrounds or borders, so the form sits on whatever block it's placed in.
+   Headings use the theme's own heading tags and styles. */
+.kdppt { max-width: 42em; }
+
+.kdppt .kdppt-heading,
+.kdppt-thankyou .kdppt-heading { margin: 0 0 0.4em; line-height: 1.2; }
+.kdppt-intro,
+.kdppt-text { font-size: 1.1em; line-height: 1.6; margin-bottom: 1.75em; }
+.kdppt-intro p,
+.kdppt-text p { margin: 0 0 0.75em; }
+.kdppt-intro p:last-child,
+.kdppt-text p:last-child { margin-bottom: 0; }
+
+.kdppt-form p { margin: 0 0 1.25em; }
+.kdppt-form label { display: block; font-weight: 600; margin-bottom: 0.35em; }
+.kdppt-form input[type="text"],
+.kdppt-form input[type="email"],
+.kdppt-form input[type="file"] { width: 100%; box-sizing: border-box; }
+.kdppt-form small { display: block; margin-top: 0.35em; opacity: 0.75; font-size: 0.85em; line-height: 1.4; }
+.kdppt-row--half { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
+@media (max-width: 600px) { .kdppt-row--half { grid-template-columns: 1fr; gap: 0; } }
+.kdppt-hp { position: absolute !important; left: -9999px !important; height: 1px; overflow: hidden; }
+.kdppt-form p:last-child { margin-bottom: 0; }
+.kdppt-submit.is-loading { opacity: 0.6; cursor: wait; }
+
+.kdppt-message { margin-bottom: 1.25em; font-weight: 600; }
+.kdppt-message--error { color: #a4282d; }
+
+.kdppt-result .kdppt-text { margin-bottom: 1em; }
+.kdppt-downloads { margin: 0 0 1.25em; padding-left: 1.25em; line-height: 1.6; }
+.kdppt-downloads li { margin-bottom: 0.4em; }
+.kdppt-downloads a { font-weight: 600; }
+.kdppt-note { margin-top: 1em; font-style: italic; }
+
+.kdppt-thankyou { margin-bottom: 2em; }
