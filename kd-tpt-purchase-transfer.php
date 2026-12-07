@@ -37,7 +37,7 @@ require_once KDPPT_DIR . 'includes/class-kdppt-admin.php';
  * Only the zip attached to a published Release counts as an update.
  */
 $kdppt_puc = KDPPT_DIR . 'lib/plugin-update-checker/plugin-update-checker.php';
-if ( file_exists( $kdppt_puc ) && false === strpos( KDPPT_GITHUB_REPO, 'GITHUB-USERNAME' ) ) {
+if ( file_exists( $kdppt_puc ) && false === strpos( KDPPT_GITHUB_REPO, 'kristendoyleco' ) ) {
 	require_once $kdppt_puc;
 	$kdppt_updates = \YahnisElsts\PluginUpdateChecker\v5\PucFactory::buildUpdateChecker(
 		KDPPT_GITHUB_REPO,
