@@ -2,7 +2,7 @@
 /**
  * Plugin Name: KD TPT Purchase Transfer
  * Description: Lets buyers upload a receipt from a past marketplace purchase and get free access to the same products in this WooCommerce store. Creates their account and a $0 order with download access, or queues the claim for review.
- * Version: 1.8.0
+ * Version: 1.8.1
  * Author: Kristen Doyle Web Design
  * Author URI: https://kristendoyle.co
  * Requires at least: 6.2
