@@ -20,7 +20,7 @@ define( 'KDPPT_VERSION', $kdppt_header['Version'] );
 unset( $kdppt_header );
 
 // Updates come from published GitHub Releases on this repo.
-define( 'KDPPT_GITHUB_REPO', 'https://github.com/kristendoyleco/kd-tpt-purchase-transfer/' );
+define( 'KDPPT_GITHUB_REPO', 'https://github.com/Kristen-Doyle-Web-Design/kd-tpt-purchase-transfer/' );
 define( 'KDPPT_FILE', __FILE__ );
 define( 'KDPPT_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KDPPT_URL', plugin_dir_url( __FILE__ ) );
@@ -37,7 +37,7 @@ require_once KDPPT_DIR . 'includes/class-kdppt-admin.php';
  * Only the zip attached to a published Release counts as an update.
  */
 $kdppt_puc = KDPPT_DIR . 'lib/plugin-update-checker/plugin-update-checker.php';
-if ( file_exists( $kdppt_puc ) && false === strpos( KDPPT_GITHUB_REPO, 'kristendoyleco' ) ) {
+if ( file_exists( $kdppt_puc ) ) {
 	require_once $kdppt_puc;
 	$kdppt_updates = \YahnisElsts\PluginUpdateChecker\v5\PucFactory::buildUpdateChecker(
 		KDPPT_GITHUB_REPO,
