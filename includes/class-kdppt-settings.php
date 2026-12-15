@@ -8,7 +8,8 @@ class KDPPT_Settings {
 	public static function defaults() {
 		return array(
 			// How claims are handled.
-			'mode'               => 'auto',   // auto = grant confident matches right away, review = every claim waits for approval.
+			'mode'               => 'review', // review = every claim waits for approval (start here), auto = grant confident matches right away.
+			'receipt_retention'  => 'forever', // forever | after_claim | 30 | 90 days. Deletes the receipt file and its text; the claim log stays.
 			'auto_threshold'     => 85,       // Match score (0-100) needed to grant without review.
 			'review_threshold'   => 55,       // Lowest score still suggested to the admin.
 			'max_auto_items'     => 15,       // Claims with more confident matches than this go to review.

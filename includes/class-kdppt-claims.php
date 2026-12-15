@@ -12,6 +12,14 @@ class KDPPT_Claims {
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_cpt' ) );
 
+		// Daily receipt cleanup (scheduled here too, since plugin updates don't re-run activation).
+		add_action( 'kdppt_daily_cleanup', array( __CLASS__, 'cleanup' ) );
+		add_action( 'init', function () {
+			if ( ! wp_next_scheduled( 'kdppt_daily_cleanup' ) ) {
+				wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'kdppt_daily_cleanup' );
+			}
+		} );
+
 		// Email + thank-you page touches for transfer orders.
 		add_action( 'woocommerce_email_before_order_table', array( __CLASS__, 'email_instructions' ), 5, 4 );
 		add_filter( 'woocommerce_email_subject_customer_completed_order', array( __CLASS__, 'email_subject' ), 10, 2 );
@@ -177,7 +185,60 @@ class KDPPT_Claims {
 			$status = $granted ? 'complete' : 'rejected';
 		}
 		update_post_meta( $claim_id, '_kdppt_status', $status );
+		if ( in_array( $status, array( 'complete', 'rejected' ), true ) && 'after_claim' === KDPPT_Settings::get( 'receipt_retention' ) ) {
+			self::purge_receipt( $claim_id );
+		}
 		return $status;
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Receipt retention
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * Delete a claim's receipt file and the text read from it. The claim itself
+	 * (name, email, receipt #, products, orders) stays for the redeemed log, and the
+	 * file fingerprint stays so the same receipt still can't be reused.
+	 */
+	public static function purge_receipt( $claim_id ) {
+		$name = basename( (string) self::get( $claim_id, 'file' ) );
+		if ( $name ) {
+			$path = self::upload_dir() . '/' . $name;
+			if ( is_file( $path ) ) {
+				@unlink( $path );
+			}
+		}
+		if ( $name || '' !== (string) self::get( $claim_id, 'text' ) ) {
+			update_post_meta( $claim_id, '_kdppt_file', '' );
+			update_post_meta( $claim_id, '_kdppt_text', '' );
+			update_post_meta( $claim_id, '_kdppt_receipt_deleted', time() );
+		}
+	}
+
+	/**
+	 * Daily cleanup. Claims still waiting for review always keep their receipt.
+	 */
+	public static function cleanup() {
+		$rule = KDPPT_Settings::get( 'receipt_retention' );
+		if ( 'forever' === $rule || ! $rule ) {
+			return;
+		}
+		$args = array(
+			'post_type'      => self::CPT,
+			'post_status'    => 'any',
+			'posts_per_page' => 200,
+			'fields'         => 'ids',
+			'meta_query'     => array(
+				array( 'key' => '_kdppt_status', 'value' => array( 'complete', 'rejected' ), 'compare' => 'IN' ),
+				array( 'key' => '_kdppt_file', 'value' => '', 'compare' => '!=' ),
+			),
+		);
+		if ( ctype_digit( (string) $rule ) ) {
+			$args['date_query'] = array( array( 'before' => (int) $rule . ' days ago' ) );
+		}
+		foreach ( get_posts( $args ) as $id ) {
+			self::purge_receipt( $id );
+		}
 	}
 
 	/* ---------------------------------------------------------------------

@@ -152,7 +152,8 @@ class KDPPT_Admin {
 	public static function sanitize( $input ) {
 		$d   = KDPPT_Settings::defaults();
 		$out = array();
-		$out['mode']               = ( isset( $input['mode'] ) && 'review' === $input['mode'] ) ? 'review' : 'auto';
+		$out['mode']               = ( isset( $input['mode'] ) && 'auto' === $input['mode'] ) ? 'auto' : 'review';
+		$out['receipt_retention']  = ( isset( $input['receipt_retention'] ) && in_array( $input['receipt_retention'], array( 'forever', 'after_claim', '30', '90' ), true ) ) ? $input['receipt_retention'] : 'forever';
 		$out['auto_threshold']     = isset( $input['auto_threshold'] ) ? min( 100, max( 1, (int) $input['auto_threshold'] ) ) : $d['auto_threshold'];
 		$out['review_threshold']   = isset( $input['review_threshold'] ) ? min( 100, max( 1, (int) $input['review_threshold'] ) ) : $d['review_threshold'];
 		$out['max_auto_items']     = isset( $input['max_auto_items'] ) ? max( 1, (int) $input['max_auto_items'] ) : $d['max_auto_items'];
@@ -193,9 +194,11 @@ class KDPPT_Admin {
 				<?php settings_fields( 'kdppt' ); ?>
 				<h2>Approvals</h2>
 				<table class="form-table" role="presentation">
-					<tr><th>Handling</th><td>
-						<label><input type="radio" name="<?php echo esc_attr( $name ); ?>[mode]" value="auto" <?php checked( $s['mode'], 'auto' ); ?>> Grant confident matches right away, send the rest to review</label><br>
-						<label><input type="radio" name="<?php echo esc_attr( $name ); ?>[mode]" value="review" <?php checked( $s['mode'], 'review' ); ?>> Review every claim before granting anything</label>
+					<tr><th>Approving claims</th><td>
+						<label><input type="radio" name="<?php echo esc_attr( $name ); ?>[mode]" value="review" <?php checked( $s['mode'], 'review' ); ?>> <strong>I'll approve every claim myself</strong></label>
+						<p class="description" style="margin:2px 0 10px 24px">Nothing is granted until you click Grant. Best while you're testing, or if you want to see every claim.</p>
+						<label><input type="radio" name="<?php echo esc_attr( $name ); ?>[mode]" value="auto" <?php checked( $s['mode'], 'auto' ); ?>> <strong>Auto-approve confident matches</strong></label>
+						<p class="description" style="margin:2px 0 0 24px">Products that score at or above the auto-grant score below are granted right away. Everything else still comes to you for review.</p>
 					</td></tr>
 					<tr><th>Auto-grant score</th><td><?php $text( 'auto_threshold', 'number', 'min="1" max="100" style="width:6em"' ); ?><p class="description">0-100. Matches at or above this are granted without review. 85 is a safe start. Exact SKU matches score 100.</p></td></tr>
 					<tr><th>Suggest score</th><td><?php $text( 'review_threshold', 'number', 'min="1" max="100" style="width:6em"' ); ?><p class="description">Weaker matches down to this score show up as suggestions in the review screen.</p></td></tr>
@@ -208,6 +211,27 @@ class KDPPT_Admin {
 					<tr><th>Review emails go to</th><td><?php $text( 'admin_email', 'email' ); ?><p class="description">Blank uses <?php echo esc_html( get_option( 'admin_email' ) ); ?>.</p></td></tr>
 					<tr><th>Admin order emails</th><td><?php $check( 'admin_new_order', 'Also send WooCommerce\'s "New order" admin email for each transfer order' ); ?></td></tr>
 				</table>
+				<h2>Receipt privacy</h2>
+				<table class="form-table" role="presentation">
+					<tr><th>Keep uploaded receipts</th><td>
+						<?php
+						$ret = array(
+							'forever'     => array( 'Keep them', 'Receipts stay on the site until you delete the claim.' ),
+							'after_claim' => array( 'Delete once the claim is finished', 'Deleted as soon as a claim is fully granted or rejected.' ),
+							'30'          => array( 'Delete after 30 days', 'Finished claims lose their receipt 30 days after they were sent.' ),
+							'90'          => array( 'Delete after 90 days', 'Finished claims lose their receipt 90 days after they were sent.' ),
+						);
+						foreach ( $ret as $val => $r ) {
+							printf(
+								'<label><input type="radio" name="%s[receipt_retention]" value="%s" %s> <strong>%s</strong></label><p class="description" style="margin:2px 0 10px 24px">%s</p>',
+								esc_attr( $name ), esc_attr( $val ), checked( $s['receipt_retention'], $val, false ), esc_html( $r[0] ), esc_html( $r[1] )
+							);
+						}
+						?>
+						<p class="description">Deleting removes the receipt file and the text read from it. The claim log stays (name, email, receipt #, products, orders), so you can still check for abuse, and a deleted receipt still can't be used twice. Claims waiting for review always keep their receipt. Cleanup runs once a day.</p>
+					</td></tr>
+				</table>
+
 				<p class="description" style="margin-top:2em">Text boxes accept simple formatting: blank lines make paragraphs, and &lt;strong&gt;, &lt;em&gt; and links work. Leave a heading blank to hide it.</p>
 
 				<h2>The form</h2>
@@ -419,7 +443,7 @@ class KDPPT_Admin {
 					KDPPT_Claims::get( $id, 'email' ),
 					KDPPT_Claims::get( $id, 'ip' ),
 					KDPPT_Claims::get( $id, 'order_no' ),
-					get_the_title( $item['product_id'] ),
+					html_entity_decode( get_the_title( $item['product_id'] ), ENT_QUOTES, 'UTF-8' ),
 					$order ? $order->get_order_number() : '',
 					isset( $item['granted_by'] ) ? $item['granted_by'] : '',
 					$flags,
@@ -579,7 +603,7 @@ class KDPPT_Admin {
 		<?php endif; ?>
 
 		<?php if ( $open ) : ?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="if(this.dataset.sent){return false;}this.dataset.sent=1;">
 			<?php wp_nonce_field( 'kdppt_decide_' . $id ); ?>
 			<input type="hidden" name="action" value="kdppt_decide">
 			<input type="hidden" name="claim_id" value="<?php echo (int) $id; ?>">
@@ -632,7 +656,7 @@ class KDPPT_Admin {
 				<label for="kdppt-reject-note"><strong>Note to customer if rejecting</strong> (optional, emailed to them)</label><br>
 				<textarea id="kdppt-reject-note" name="reject_note" rows="3" class="large-text"></textarea>
 			</p>
-			<p class="description">Granting creates their account if needed and a $0 completed order, which emails them a receipt with download links. Unchecked items are marked rejected.</p>
+			<p class="description">Granting creates their account if needed and a $0 completed order, which emails them a receipt with download links. Unchecked items stay waiting until you grant or reject them.</p>
 		</form>
 		<?php endif; ?>
 
@@ -666,7 +690,12 @@ class KDPPT_Admin {
 	}
 
 	public static function receipt_box( $post ) {
-		$file = KDPPT_Claims::get( $post->ID, 'file' );
+		$file    = KDPPT_Claims::get( $post->ID, 'file' );
+		$deleted = (int) get_post_meta( $post->ID, '_kdppt_receipt_deleted', true );
+		if ( ! $file && $deleted ) {
+			echo '<p>Deleted on ' . esc_html( wp_date( 'M j, Y', $deleted ) ) . ' (receipt privacy setting).</p>';
+			return;
+		}
 		if ( ! $file ) {
 			echo '<p>No file.</p>';
 			return;
@@ -681,6 +710,10 @@ class KDPPT_Admin {
 
 	public static function text_box( $post ) {
 		$text = (string) KDPPT_Claims::get( $post->ID, 'text' );
+		if ( '' === $text && get_post_meta( $post->ID, '_kdppt_receipt_deleted', true ) ) {
+			echo '<p>Deleted with the receipt.</p>';
+			return;
+		}
 		echo '<textarea readonly rows="12" class="large-text code">' . esc_textarea( $text ?: '(none)' ) . '</textarea>';
 	}
 
@@ -710,6 +743,20 @@ class KDPPT_Admin {
 		}
 		$back     = self::list_url();
 		$review   = self::review_url( $claim_id );
+
+		// One decision per claim at a time (a double click sends the form twice).
+		$lock = 'kdppt_lock_' . $claim_id;
+		if ( ! add_option( $lock, time(), '', 'no' ) ) {
+			if ( time() - (int) get_option( $lock ) < 60 ) {
+				wp_safe_redirect( add_query_arg( 'kdppt_msg', 'busy', $review ) );
+				exit;
+			}
+			update_option( $lock, time(), 'no' ); // Stale lock from a request that died.
+		}
+		register_shutdown_function( function () use ( $lock ) {
+			delete_option( $lock );
+		} );
+
 		$items    = (array) KDPPT_Claims::get( $claim_id, 'items' );
 		$decision = isset( $_POST['decision'] ) ? sanitize_key( $_POST['decision'] ) : '';
 		$checked  = isset( $_POST['grant'] ) ? array_map( 'absint', array_keys( (array) $_POST['grant'] ) ) : array();
@@ -736,12 +783,11 @@ class KDPPT_Admin {
 				end( $items );
 				$grant[ key( $items ) ] = $pid;
 			}
-			// Everything left unchecked is rejected.
-			foreach ( $items as $idx => $item ) {
-				if ( 'pending' === $item['state'] && ! isset( $grant[ $idx ] ) ) {
-					$items[ $idx ]['state'] = 'rejected';
-				}
+			if ( ! $grant ) {
+				wp_safe_redirect( add_query_arg( 'kdppt_msg', 'nothing', $review ) );
+				exit;
 			}
+			// Unchecked items stay waiting. Only "Reject remaining" rejects.
 			update_post_meta( $claim_id, '_kdppt_items', $items );
 
 			if ( $grant ) {
@@ -752,7 +798,14 @@ class KDPPT_Admin {
 				}
 			}
 			KDPPT_Claims::refresh_status( $claim_id );
-			wp_safe_redirect( add_query_arg( 'kdppt_msg', $grant ? 'granted' : 'nothing', $back ) );
+			$left = 'granted';
+			foreach ( (array) KDPPT_Claims::get( $claim_id, 'items' ) as $item ) {
+				if ( is_array( $item ) && 'pending' === $item['state'] ) {
+					$left = 'granted_some';
+					break;
+				}
+			}
+			wp_safe_redirect( add_query_arg( 'kdppt_msg', $left, 'granted' === $left ? $back : $review ) );
 			exit;
 		}
 
@@ -826,7 +879,9 @@ class KDPPT_Admin {
 		}
 		$messages = array(
 			'granted'  => array( 'success', 'Products granted. The customer has been emailed their receipt and download links.' ),
-			'nothing'  => array( 'warning', 'Nothing was checked, so nothing was granted. Remaining items were marked rejected.' ),
+			'nothing'  => array( 'warning', 'Nothing was granted. Check the box next to each product you want to give, then click Grant.' ),
+			'granted_some' => array( 'success', 'Checked products granted. The unchecked ones are still waiting, so grant or reject them when you\'re ready.' ),
+			'busy'     => array( 'warning', 'That claim was already being processed, so the second click was ignored. Refresh to see the result.' ),
 			'rejected' => array( 'success', 'Claim rejected.' ),
 			'regranted'      => array( 'success', 'File access re-granted. Every file on the granted products is now available to the buyer.' ),
 			'regrant_issues' => array( 'warning', 'Re-granted what could be granted, but some files still have a problem. See the red box below.' ),

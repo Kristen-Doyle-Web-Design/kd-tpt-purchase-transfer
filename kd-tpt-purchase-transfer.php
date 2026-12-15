@@ -2,7 +2,7 @@
 /**
  * Plugin Name: KD TPT Purchase Transfer
  * Description: Lets buyers upload a receipt from a past marketplace purchase and get free access to the same products in this WooCommerce store. Creates their account and a $0 order with download access, or queues the claim for review.
- * Version: 1.8.1
+ * Version: 1.9.1
  * Author: Kristen Doyle Web Design
  * Author URI: https://kristendoyle.co
  * Requires at least: 6.2
@@ -20,7 +20,7 @@ define( 'KDPPT_VERSION', $kdppt_header['Version'] );
 unset( $kdppt_header );
 
 // Updates come from published GitHub Releases on this repo.
-define( 'KDPPT_GITHUB_REPO', 'https://github.com/Kristen-Doyle-Web-Design/kd-tpt-purchase-transfer/' );
+define( 'KDPPT_GITHUB_REPO', 'https://github.com/kristendoyleco/kd-tpt-purchase-transfer/' );
 define( 'KDPPT_FILE', __FILE__ );
 define( 'KDPPT_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KDPPT_URL', plugin_dir_url( __FILE__ ) );
@@ -37,7 +37,7 @@ require_once KDPPT_DIR . 'includes/class-kdppt-admin.php';
  * Only the zip attached to a published Release counts as an update.
  */
 $kdppt_puc = KDPPT_DIR . 'lib/plugin-update-checker/plugin-update-checker.php';
-if ( file_exists( $kdppt_puc ) ) {
+if ( file_exists( $kdppt_puc ) && false === strpos( KDPPT_GITHUB_REPO, 'GITHUB-USERNAME' ) ) {
 	require_once $kdppt_puc;
 	$kdppt_updates = \YahnisElsts\PluginUpdateChecker\v5\PucFactory::buildUpdateChecker(
 		KDPPT_GITHUB_REPO,
@@ -79,4 +79,8 @@ add_action( 'plugins_loaded', function () {
 
 register_activation_hook( __FILE__, function () {
 	KDPPT_Claims::protect_upload_dir();
+} );
+
+register_deactivation_hook( __FILE__, function () {
+	wp_clear_scheduled_hook( 'kdppt_daily_cleanup' );
 } );
