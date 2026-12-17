@@ -29,6 +29,7 @@ class KDPPT_Settings {
 			'success_message'    => 'We added these to your account and emailed you a receipt with the links.',
 			'thankyou_message'   => "Everything from your receipt is in your account now, at no charge. Your download links are below, and we emailed you a copy.\n\nNew here? Check your inbox for a separate email to set your password so you can log in anytime.",
 			'form_intro'         => 'Bought something from us on another site? Upload your receipt and we\'ll add those resources to a free account here so you can download them anytime.',
+			'upload_help'        => 'A PDF works best: go to My Purchases, click View Receipt, and save it as a PDF. A screenshot works too, but takes us longer to check.',
 			'button_text'        => 'Claim my resources',
 			'review_message'     => 'Thanks! We\'re checking your receipt and will email you as soon as your resources are ready (usually within 2 business days).',
 			'received_email'     => "Thanks for sending your receipt! We're checking it now and will email you again as soon as your resources are in your account (usually within 2 business days). That email will have your download links.",

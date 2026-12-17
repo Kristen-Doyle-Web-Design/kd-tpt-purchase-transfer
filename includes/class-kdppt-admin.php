@@ -29,6 +29,10 @@ class KDPPT_Admin {
 		add_action( 'wp_dashboard_setup', array( __CLASS__, 'dashboard_widget' ) );
 		add_filter( 'posts_search', array( __CLASS__, 'search_meta' ), 10, 2 );
 		add_action( 'admin_post_kdppt_export', array( __CLASS__, 'export' ) );
+		add_action( 'admin_post_kdppt_create_page', array( __CLASS__, 'create_page' ) );
+		add_action( 'admin_head-index.php', array( __CLASS__, 'dashboard_bubble_css' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'review_assets' ), 20 );
+		add_action( 'admin_notices', array( __CLASS__, 'completed_email_warning' ) );
 	}
 
 	/**
@@ -56,12 +60,27 @@ class KDPPT_Admin {
 		return $count;
 	}
 
+	/**
+	 * WordPress's own count bubble (same markup as WooCommerce's Orders count).
+	 */
+	public static function bubble( $count ) {
+		$count = (int) $count;
+		return '<span class="awaiting-mod update-plugins count-' . $count . '"><span class="processing-count">' . number_format_i18n( $count ) . '</span></span>';
+	}
+
+	/**
+	 * Outside the side menu WordPress doesn't style the bubble, so match the menu's look in the Dashboard box title.
+	 */
+	public static function dashboard_bubble_css() {
+		echo '<style>#kdppt_open_claims .hndle .awaiting-mod{display:inline-block;box-sizing:border-box;min-width:18px;height:18px;margin:0 0 0 6px;padding:0 5px;border-radius:9px;background:#d63638;color:#fff;font-size:11px;font-weight:400;line-height:18px;text-align:center;vertical-align:middle}</style>';
+	}
+
 	public static function open_url() {
 		return admin_url( 'edit.php?post_type=' . KDPPT_Claims::CPT . '&kdppt_status=open' );
 	}
 
 	/**
-	 * Red count bubble on WooCommerce > TPT Past Purchases, like Woo's Orders count.
+	 * Red count bubble on WooCommerce > KD Purchase Transfer, like Woo's Orders count.
 	 */
 	public static function menu_count() {
 		global $submenu;
@@ -74,7 +93,7 @@ class KDPPT_Admin {
 		}
 		foreach ( $submenu['woocommerce'] as $i => $item ) {
 			if ( 'edit.php?post_type=' . KDPPT_Claims::CPT === $item[2] ) {
-				$submenu['woocommerce'][ $i ][0] .= ' <span class="awaiting-mod count-' . (int) $count . '"><span class="pending-count">' . (int) $count . '</span></span>';
+				$submenu['woocommerce'][ $i ][0] .= ' ' . self::bubble( $count );
 			}
 		}
 	}
@@ -87,7 +106,7 @@ class KDPPT_Admin {
 			return;
 		}
 		$count = self::open_count();
-		$title = 'TPT Past Purchases waiting for review' . ( $count ? ' (' . $count . ')' : '' );
+		$title = 'Purchase transfer claims waiting for review' . ( $count ? ' ' . self::bubble( $count ) : '' );
 		wp_add_dashboard_widget( 'kdppt_open_claims', $title, array( __CLASS__, 'render_dashboard_widget' ) );
 
 		if ( $count ) {
@@ -132,9 +151,9 @@ class KDPPT_Admin {
 	}
 
 	public static function menu() {
-		// Hidden page: reached from the Settings button on the TPT Past Purchases screen.
-		add_submenu_page( 'options.php', 'TPT Past Purchases Settings', 'TPT Past Purchases Settings', 'manage_woocommerce', 'kdppt-settings', array( __CLASS__, 'settings_page' ) );
-		add_submenu_page( 'options.php', 'Review TPT Past Purchase', 'Review TPT Past Purchase', 'manage_woocommerce', 'kdppt-review', array( __CLASS__, 'review_page' ) );
+		// Hidden page: reached from the Settings button on the KD Purchase Transfer screen.
+		add_submenu_page( 'options.php', 'KD Purchase Transfer Settings', 'KD Purchase Transfer Settings', 'manage_woocommerce', 'kdppt-settings', array( __CLASS__, 'settings_page' ) );
+		add_submenu_page( 'options.php', 'Review Claim', 'Review Claim', 'manage_woocommerce', 'kdppt-review', array( __CLASS__, 'review_page' ) );
 	}
 
 	public static function settings_url() {
@@ -163,7 +182,7 @@ class KDPPT_Admin {
 		}
 		$regex = isset( $input['order_regex'] ) ? trim( wp_unslash( $input['order_regex'] ) ) : '';
 		$out['order_regex'] = ( '' !== $regex && false !== @preg_match( $regex, '' ) ) ? $regex : $d['order_regex'];
-		foreach ( array( 'button_text', 'payment_title', 'ignore_words', 'form_heading', 'review_heading', 'success_heading', 'thankyou_heading' ) as $key ) {
+		foreach ( array( 'button_text', 'upload_help', 'payment_title', 'ignore_words', 'form_heading', 'review_heading', 'success_heading', 'thankyou_heading' ) as $key ) {
 			$out[ $key ] = isset( $input[ $key ] ) ? sanitize_text_field( $input[ $key ] ) : $d[ $key ];
 		}
 		foreach ( array( 'form_intro', 'review_message', 'received_email', 'partial_message', 'email_instructions', 'success_message', 'thankyou_message' ) as $key ) {
@@ -187,9 +206,20 @@ class KDPPT_Admin {
 		};
 		?>
 		<div class="wrap">
-			<h1>TPT Past Purchases Settings</h1>
+			<h1>KD Purchase Transfer Settings</h1>
 			<p><a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . KDPPT_Claims::CPT ) ); ?>">&larr; Back to claims</a></p>
-			<p>Add <code>[past_purchase_transfer]</code> to any page to show the claim form. Product matching uses each product's title, plus its SKU if the SKU holds the original product ID.</p>
+			<?php $page = self::claim_page(); ?>
+			<div style="background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:12px 16px;margin:16px 0;max-width:900px">
+				<h2 style="margin:0 0 6px">Claim page</h2>
+				<?php if ( $page ) : ?>
+					<p style="margin:0 0 10px">Your claim page is <strong><?php echo esc_html( get_the_title( $page ) ); ?></strong> (<?php echo esc_html( 'publish' === $page->post_status ? 'published' : $page->post_status ); ?>)<?php if ( 'publish' === $page->post_status ) : ?> at <a href="<?php echo esc_url( get_permalink( $page ) ); ?>" target="_blank" rel="noopener"><?php echo esc_html( get_permalink( $page ) ); ?></a><?php endif; ?>.</p>
+					<p style="margin:0"><a class="button button-primary" href="<?php echo esc_url( get_edit_post_link( $page->ID, 'raw' ) ); ?>">Edit claim page</a></p>
+				<?php else : ?>
+					<p style="margin:0 0 10px">Makes a private page called "Claim Past Purchases" with the form centered on it, then opens it. Only logged-in admins can see a private page, so you can test it before you publish it for buyers.</p>
+					<p style="margin:0"><a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=kdppt_create_page' ), 'kdppt_create_page' ) ); ?>">Create claim page</a></p>
+				<?php endif; ?>
+				<p class="description" style="margin:10px 0 0">Or add <code>[past_purchase_transfer]</code> to any page yourself. Add <code>align="center"</code> to center it.</p>
+			</div>
 			<form method="post" action="options.php">
 				<?php settings_fields( 'kdppt' ); ?>
 				<h2>Approvals</h2>
@@ -238,6 +268,7 @@ class KDPPT_Admin {
 				<table class="form-table" role="presentation">
 					<tr><th>Heading</th><td><?php $text( 'form_heading' ); ?></td></tr>
 					<tr><th>Text</th><td><?php $area( 'form_intro' ); ?><p class="description">Override either one on a page: <code>[past_purchase_transfer heading="..." intro="..."]</code>. An empty value hides it there.</p></td></tr>
+					<tr><th>Upload help</th><td><?php $area( 'upload_help' ); ?><p class="description">Shown under the receipt upload box.</p></td></tr>
 					<tr><th>Button</th><td><?php $text( 'button_text' ); ?></td></tr>
 				</table>
 
@@ -474,6 +505,52 @@ class KDPPT_Admin {
 	 * Review screen
 	 * ------------------------------------------------------------------- */
 
+	/**
+	 * The page holding the claim form: the one this button made, or any page using the shortcode.
+	 */
+	public static function claim_page() {
+		$id = (int) get_option( 'kdppt_page_id' );
+		if ( $id ) {
+			$page = get_post( $id );
+			if ( $page && 'trash' !== $page->post_status && has_shortcode( $page->post_content, 'past_purchase_transfer' ) ) {
+				return $page;
+			}
+		}
+		$found = get_posts( array(
+			'post_type'      => 'page',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+			's'              => '[past_purchase_transfer',
+			'posts_per_page' => 1,
+		) );
+		if ( $found ) {
+			update_option( 'kdppt_page_id', $found[0]->ID, false );
+			return $found[0];
+		}
+		return null;
+	}
+
+	public static function create_page() {
+		if ( ! current_user_can( 'manage_woocommerce' ) || ! current_user_can( 'edit_pages' ) || ! check_admin_referer( 'kdppt_create_page' ) ) {
+			wp_die( 'Not allowed.' );
+		}
+		$page = self::claim_page();
+		if ( ! $page ) {
+			$id = wp_insert_post( array(
+				'post_type'    => 'page',
+				'post_status'  => 'private',
+				'post_title'   => 'Claim Past Purchases',
+				'post_content' => "<!-- wp:shortcode -->\n[past_purchase_transfer align=\"center\"]\n<!-- /wp:shortcode -->",
+			), true );
+			if ( is_wp_error( $id ) ) {
+				wp_die( esc_html( $id->get_error_message() ) );
+			}
+			update_option( 'kdppt_page_id', $id, false );
+			$page = get_post( $id );
+		}
+		wp_safe_redirect( get_edit_post_link( $page->ID, 'raw' ) );
+		exit;
+	}
+
 	public static function review_url( $claim_id ) {
 		return admin_url( 'options.php?page=kdppt-review&claim=' . (int) $claim_id );
 	}
@@ -517,7 +594,7 @@ class KDPPT_Admin {
 		$id   = isset( $_GET['claim'] ) ? absint( $_GET['claim'] ) : 0;
 		$post = $id ? get_post( $id ) : null;
 		echo '<div class="wrap">';
-		echo '<p><a href="' . esc_url( self::list_url() ) . '">&larr; All TPT past purchases</a></p>';
+		echo '<p><a href="' . esc_url( self::list_url() ) . '">&larr; All claims</a></p>';
 		if ( ! $post || KDPPT_Claims::CPT !== $post->post_type ) {
 			echo '<h1>Claim not found</h1></div>';
 			return;
@@ -554,8 +631,8 @@ class KDPPT_Admin {
 	}
 
 	protected static function product_select( $name, $selected, $priority = array() ) {
-		$html = '<select name="' . esc_attr( $name ) . '" class="kdppt-product" style="max-width:100%;width:100%">';
-		$html .= '<option value="">Choose a product...</option>';
+		$html = '<select name="' . esc_attr( $name ) . '" class="kdppt-product wc-enhanced-select" data-placeholder="Type to search products..." data-allow_clear="true" style="max-width:100%;width:100%">';
+		$html .= '<option value=""></option>';
 		if ( $priority ) {
 			$html .= '<optgroup label="Suggested">';
 			foreach ( $priority as $id => $score ) {
@@ -609,7 +686,7 @@ class KDPPT_Admin {
 			<input type="hidden" name="claim_id" value="<?php echo (int) $id; ?>">
 		<?php endif; ?>
 
-		<table class="widefat striped" style="margin-top:12px">
+		<table class="widefat striped kdppt-review" style="margin-top:12px">
 			<thead><tr><th style="width:70px">Grant</th><th style="width:38%">On the receipt</th><th>Store product</th><th style="width:60px">Score</th><th style="width:90px">Status</th></tr></thead>
 			<tbody>
 			<?php foreach ( $items as $idx => $item ) : ?>
@@ -637,9 +714,9 @@ class KDPPT_Admin {
 			<?php if ( $open ) : ?>
 				<?php for ( $i = 0; $i < 3; $i++ ) : ?>
 				<tr>
-					<td></td>
+					<td><input type="checkbox" name="extra_grant[<?php echo (int) $i; ?>]" value="1"></td>
 					<td><em>Add a product that wasn't matched</em></td>
-					<td><?php echo self::product_select( 'extra[]', 0 ); // phpcs:ignore ?></td>
+					<td><?php echo self::product_select( 'extra[' . (int) $i . ']', 0 ); // phpcs:ignore ?></td>
 					<td></td><td></td>
 				</tr>
 				<?php endfor; ?>
@@ -658,6 +735,16 @@ class KDPPT_Admin {
 			</p>
 			<p class="description">Granting creates their account if needed and a $0 completed order, which emails them a receipt with download links. Unchecked items stay waiting until you grant or reject them.</p>
 		</form>
+		<script>
+		jQuery( function ( $ ) {
+			// Picking a product checks its row, so "Grant checked products" always matches what's on screen.
+			$( '.kdppt-review' ).on( 'change', 'select.kdppt-product', function () {
+				if ( $( this ).val() ) {
+					$( this ).closest( 'tr' ).find( 'input[type=checkbox]' ).prop( 'checked', true );
+				}
+			} );
+		} );
+		</script>
 		<?php endif; ?>
 
 		<?php
@@ -761,7 +848,13 @@ class KDPPT_Admin {
 		$decision = isset( $_POST['decision'] ) ? sanitize_key( $_POST['decision'] ) : '';
 		$checked  = isset( $_POST['grant'] ) ? array_map( 'absint', array_keys( (array) $_POST['grant'] ) ) : array();
 		$chosen   = isset( $_POST['product'] ) ? array_map( 'absint', (array) $_POST['product'] ) : array();
-		$extra    = isset( $_POST['extra'] ) ? array_filter( array_map( 'absint', (array) $_POST['extra'] ) ) : array();
+		$extra    = array();
+		$extra_on = isset( $_POST['extra_grant'] ) ? array_map( 'absint', array_keys( (array) $_POST['extra_grant'] ) ) : array();
+		foreach ( isset( $_POST['extra'] ) ? (array) $_POST['extra'] : array() as $i => $pid ) {
+			if ( absint( $pid ) && in_array( absint( $i ), $extra_on, true ) ) {
+				$extra[] = absint( $pid );
+			}
+		}
 
 		if ( 'approve' === $decision ) {
 			$grant = array();
@@ -873,13 +966,39 @@ class KDPPT_Admin {
 		exit;
 	}
 
+	public static function review_assets() {
+		if ( isset( $_GET['page'] ) && 'kdppt-review' === $_GET['page'] ) {
+			wp_enqueue_script( 'wc-enhanced-select' );
+			wp_enqueue_style( 'woocommerce_admin_styles' );
+		}
+	}
+
+	/**
+	 * Buyers only get their links through Woo's Completed Order email, so say loudly when it's off.
+	 */
+	public static function completed_email_warning() {
+		$screen = get_current_screen();
+		$ours   = ( $screen && 'edit-' . KDPPT_Claims::CPT === $screen->id ) || ( isset( $_GET['page'] ) && in_array( $_GET['page'], array( 'kdppt-review', 'kdppt-settings' ), true ) );
+		if ( ! $ours || ! function_exists( 'WC' ) ) {
+			return;
+		}
+		$emails = WC()->mailer()->get_emails();
+		$email  = isset( $emails['WC_Email_Customer_Completed_Order'] ) ? $emails['WC_Email_Customer_Completed_Order'] : null;
+		if ( $email && ! $email->is_enabled() ) {
+			printf(
+				'<div class="notice notice-error"><p><strong>WooCommerce\'s Completed order email is turned off.</strong> Buyers won\'t get an email with their download links when a claim is granted. <a href="%s">Turn it on</a></p></div>',
+				esc_url( admin_url( 'admin.php?page=wc-settings&tab=email&section=wc_email_customer_completed_order' ) )
+			);
+		}
+	}
+
 	public static function notices() {
 		if ( empty( $_GET['kdppt_msg'] ) ) {
 			return;
 		}
 		$messages = array(
 			'granted'  => array( 'success', 'Products granted. The customer has been emailed their receipt and download links.' ),
-			'nothing'  => array( 'warning', 'Nothing was granted. Check the box next to each product you want to give, then click Grant.' ),
+			'nothing'  => array( 'warning', 'Nothing was granted. Check the box next to each product you want to give (picking a product checks it for you), then click Grant checked products.' ),
 			'granted_some' => array( 'success', 'Checked products granted. The unchecked ones are still waiting, so grant or reject them when you\'re ready.' ),
 			'busy'     => array( 'warning', 'That claim was already being processed, so the second click was ignored. Refresh to see the result.' ),
 			'rejected' => array( 'success', 'Claim rejected.' ),

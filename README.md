@@ -1,4 +1,4 @@
-# KD TPT Purchase Transfer
+# KD Purchase Transfer
 
 WordPress plugin by Kristen Doyle Web Design. Client sites update from published Releases on this repo.
 

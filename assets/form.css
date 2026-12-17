@@ -1,6 +1,10 @@
 /* Text formatting only. No backgrounds or borders, so the form sits on whatever block it's placed in.
    Headings use the theme's own heading tags and styles. */
 .kdppt { max-width: 42em; }
+.kdppt--center { margin-left: auto; margin-right: auto; }
+.kdppt--center .kdppt-heading,
+.kdppt--center .kdppt-intro,
+.kdppt--center .kdppt-text { text-align: center; }
 
 .kdppt .kdppt-heading,
 .kdppt-thankyou .kdppt-heading { margin: 0 0 0.4em; line-height: 1.2; }

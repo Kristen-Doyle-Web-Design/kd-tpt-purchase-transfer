@@ -25,6 +25,7 @@ class KDPPT_Form {
 		$atts = shortcode_atts( array(
 			'heading' => KDPPT_Settings::get( 'form_heading' ),
 			'intro'   => KDPPT_Settings::get( 'form_intro' ),
+			'align'   => '',
 		), $atts, 'past_purchase_transfer' );
 		wp_enqueue_style( 'kdppt-form', KDPPT_URL . 'assets/form.css', array(), KDPPT_VERSION );
 		wp_enqueue_script( 'pdfjs', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', array(), '3.11.174', true );
@@ -44,7 +45,7 @@ class KDPPT_Form {
 
 		ob_start();
 		?>
-		<div class="kdppt">
+		<div class="kdppt<?php echo 'center' === $atts['align'] ? ' kdppt--center' : ''; ?>">
 			<?php echo self::heading( $atts['heading'] ); // phpcs:ignore -- escaped. ?>
 			<?php if ( '' !== trim( (string) $atts['intro'] ) ) : ?>
 				<div class="kdppt-intro"><?php echo wp_kses_post( wpautop( $atts['intro'] ) ); ?></div>
@@ -68,7 +69,7 @@ class KDPPT_Form {
 				<p>
 					<label for="kdppt-file">Your receipt</label>
 					<input type="file" id="kdppt-file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*" required>
-					<small>A PDF of your receipt works best. A screenshot works too, but takes us longer to check.</small>
+					<?php if ( KDPPT_Settings::get( 'upload_help' ) ) : ?><small><?php echo wp_kses_post( KDPPT_Settings::get( 'upload_help' ) ); ?></small><?php endif; ?>
 				</p>
 				<p>
 					<label for="kdppt-order">Order number<?php echo $required ? '' : ' (optional)'; ?></label>

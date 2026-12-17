@@ -36,11 +36,11 @@ class KDPPT_Claims {
 	public static function register_cpt() {
 		register_post_type( self::CPT, array(
 			'labels'          => array(
-				'name'          => 'TPT Past Purchases',
-				'menu_name'     => 'TPT Past Purchases',
+				'name'          => 'Purchase Transfer Claims',
+				'menu_name'     => 'KD Purchase Transfer',
 				'singular_name' => 'Past Purchase Claim',
 				'edit_item'     => 'Review Claim',
-				'all_items'     => 'TPT Past Purchases',
+				'all_items'     => 'KD Purchase Transfer',
 				'search_items'  => 'Search Claims',
 				'not_found'     => 'No claims yet.',
 			),
@@ -449,7 +449,7 @@ class KDPPT_Claims {
 		$pending = count( array_filter( $items, function ( $i ) {
 			return 'pending' === $i['state'];
 		} ) );
-		$subject = sprintf( '[%s] TPT past purchase claim needs review: %s', wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), get_the_title( $claim_id ) );
+		$subject = sprintf( '[%s] Purchase transfer claim needs review: %s', wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), get_the_title( $claim_id ) );
 		$body    = sprintf(
 			"A past purchase claim needs a look.\n\nName: %s %s\nEmail: %s\nReceipt #: %s\nItems waiting: %d\n\nReview it here:\n%s\n",
 			self::get( $claim_id, 'first_name' ),
